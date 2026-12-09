@@ -1,0 +1,234 @@
+
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GOLD CAT</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#10182b;color:white;
+ font-family:Arial;text-align:center;
+ overflow:hidden;
+}
+h1{color:#ffd447;margin:12px}
+#game{
+ display:block;width:100%;max-width:500px;
+ height:65vh;margin:auto;
+ background:#243d50;border:3px solid #ffd447;
+ border-radius:15px;touch-action:none;
+}
+.info{display:flex;justify-content:space-around;
+ max-width:500px;margin:10px auto;font-size:18px}
+button{
+ background:#ffbd24;color:#222;border:0;
+ border-radius:12px;padding:14px 22px;
+ font-size:18px;font-weight:bold;margin:5px;
+}
+#message{font-size:18px;color:#ffe38b}
+</style>
+</head>
+<body>
+
+<h1>🐱 GOLD CAT 🪙</h1>
+
+<div class="info">
+ <span>🪙 <b id="score">0</b></span>
+ <span>❤️ <b id="lives">3</b></span>
+ <span>🏆 <b id="best">0</b></span>
+</div>
+
+<canvas id="game" width="400" height="600"></canvas>
+
+<p id="message">Миконы алтын жинауға жібер!</p>
+
+<div>
+ <button onclick="move(-1)">⬅️</button>
+ <button onclick="jump()">⬆️ СЕКІРУ</button>
+ <button onclick="move(1)">➡️</button>
+</div>
+<button onclick="start()">▶ ОЙЫНДЫ БАСТАУ</button>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let player=1;
+let score=0;
+let lives=3;
+let best=Number(localStorage.getItem("goldBest"))||0;
+let objects=[];
+let running=false;
+let jumping=0;
+let speed=3;
+let spawn=0;
+
+document.getElementById("best").textContent=best;
+
+function drawPlayer(x,y){
+ ctx.font="48px Arial";
+ ctx.textAlign="center";
+ ctx.fillText("🐱",x,y);
+}
+
+function start(){
+ score=0;
+ lives=3;
+ player=1;
+ objects=[];
+ speed=3;
+ spawn=0;
+ jumping=0;
+ running=true;
+ document.getElementById("message").textContent="Алтын жина!";
+ document.getElementById("score").textContent=score;
+ document.getElementById("lives").textContent=lives;
+ requestAnimationFrame(loop);
+}
+
+function move(direction){
+ if(!running)return;
+ player=Math.max(0,Math.min(2,player+direction));
+}
+
+function jump(){
+ if(running && jumping===0) jumping=22;
+}
+
+function createObject(){
+ const lane=Math.floor(Math.random()*3);
+ const coin=Math.random()>0.35;
+ objects.push({
+  lane:lane,y:-30,
+  type:coin?"coin":"obstacle",
+  taken:false
+ });
+}
+
+function endGame(){
+ running=false;
+ document.getElementById("message").textContent=
+ "Ойын аяқталды! Ұпайың: "+score;
+ if(score>best){
+  best=score;
+  localStorage.setItem("goldBest",best);
+  document.getElementById("best").textContent=best;
+ }
+}
+
+function loop(){
+ if(!running)return;
+
+ const w=400,h=600;
+ ctx.clearRect(0,0,w,h);
+
+ // Аспан мен жол
+ const gradient=ctx.createLinearGradient(0,0,0,h);
+ gradient.addColorStop(0,"#173b55");
+ gradient.addColorStop(1,"#526b46");
+ ctx.fillStyle=gradient;
+ ctx.fillRect(0,0,w,h);
+
+ // Жол
+ ctx.fillStyle="#444b55";
+ ctx.fillRect(45,0,310,h);
+
+ // Жол сызықтары
+ ctx.strokeStyle="#e4d7a5";
+ ctx.lineWidth=3;
+ ctx.setLineDash([25,20]);
+ ctx.beginPath();
+ ctx.moveTo(148,0);ctx.lineTo(148,h);
+ ctx.moveTo(252,0);ctx.lineTo(252,h);
+ ctx.stroke();
+ ctx.setLineDash([]);
+
+ // Көкжиек декорациясы
+ ctx.font="35px Arial";
+ ctx.fillText("🌳",25,90);
+ ctx.fillText("🌲",355,150);
+
+ // Объектілер
+ spawn++;
+ if(spawn>38){
+  createObject();
+  spawn=0;
+ }
+
+ objects.forEach(o=>{
+  o.y+=speed;
+
+  let x=96+o.lane*104;
+
+  if(o.type==="coin"){
+   ctx.font="32px Arial";
+   ctx.fillText("🪙",x,o.y);
+  }else{
+   ctx.font="38px Arial";
+   ctx.fillText("🚧",x,o.y);
+  }
+
+  if(!o.taken && o.y>460 && o.y<530 &&
+     o.lane===player){
+
+   o.taken=true;
+
+   if(o.type==="coin"){
+    score+=10;
+    document.getElementById("score").textContent=score;
+   }else if(jumping===0){
+    lives--;
+    document.getElementById("lives").textContent=lives;
+    if(lives<=0)endGame();
+   }
+  }
+ });
+
+ objects=objects.filter(o=>o.y<630);
+
+ // Мысықтың секіруі
+ if(jumping>0)jumping--;
+
+ let catY=510-jumping*3;
+ drawPlayer(96+player*104,catY);
+
+ speed=Math.min(8,3+score/250);
+
+ if(running)requestAnimationFrame(loop);
+}
+
+// Пернетақта
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")move(-1);
+ if(e.key==="ArrowRight")move(1);
+ if(e.key==="ArrowUp" || e.key===" ")jump();
+});
+
+// Телефон экраны
+let touchStart=0;
+canvas.addEventListener("touchstart",e=>{
+ touchStart=e.changedTouches[0].clientX;
+},{passive:true});
+
+canvas.addEventListener("touchend",e=>{
+ let diff=e.changedTouches[0].clientX-touchStart;
+ if(Math.abs(diff)<25)jump();
+ else move(diff>0?1:-1);
+},{passive:true});
+
+// Алғашқы экран
+ctx.fillStyle="#173b55";
+ctx.fillRect(0,0,400,600);
+ctx.font="65px Arial";
+ctx.textAlign="center";
+ctx.fillText("🐱",200,260);
+ctx.font="28px Arial";
+ctx.fillStyle="#ffd447";
+ctx.fillText("GOLD CAT",200,330);
+ctx.font="17px Arial";
+ctx.fillStyle="white";
+ctx.fillText("Ойынды бастау батырмасын бас!",200,380);
+</script>
+</body>
+</html>
